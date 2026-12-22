@@ -5,6 +5,26 @@ routerAdd(
     const auth = e.auth
     if (!auth) return e.unauthorizedError('Autenticação necessária')
 
+    // SPEC-1-001 levada à Fábrica (pré-condição SPEC-1-007): portão de ambiente de teste.
+    // Com pausa ativa, a rota responde interceptada SEM despachar nada (contador fica 0).
+    let cfgPausa = true
+    let cfgExterno = false
+    try {
+      const cfgs = $app.findRecordsByFilter('sistema_config', '', '', 1, 0)
+      if (cfgs.length > 0) {
+        cfgPausa = cfgs[0].getBool('pausa_geral')
+        cfgExterno = cfgs[0].getBool('integracoes_externas_habilitadas')
+      }
+    } catch (_) {}
+
+    if (cfgPausa) {
+      return e.json(200, {
+        interceptado: true,
+        detalhe:
+          '[AMBIENTE DE TESTE] Execução interceptada (SPEC-1-001): nenhuma chamada externa ou envio foi executado durante a construção.',
+      })
+    }
+
     const body = e.requestInfo().body || {}
     const empresaId = body.empresaId || ''
     if (!empresaId) return e.badRequestError('empresaId é obrigatório')

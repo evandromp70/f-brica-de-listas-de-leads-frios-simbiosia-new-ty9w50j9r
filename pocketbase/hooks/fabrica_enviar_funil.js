@@ -5,6 +5,26 @@ routerAdd(
     const auth = e.auth
     if (!auth) return e.unauthorizedError('Autenticação necessária')
 
+    // SPEC-1-001 levada à Fábrica (pré-condição SPEC-1-007): portão de ambiente de teste.
+    // Esta rota faz HTTP entre apps — SEMPRE bloqueada nesta fase (SPEC-1-007: zero HTTP).
+    let cfgPausa = true
+    let cfgExterno = false
+    try {
+      const cfgs = $app.findRecordsByFilter('sistema_config', '', '', 1, 0)
+      if (cfgs.length > 0) {
+        cfgPausa = cfgs[0].getBool('pausa_geral')
+        cfgExterno = cfgs[0].getBool('integracoes_externas_habilitadas')
+      }
+    } catch (_) {}
+
+    if (cfgPausa || !cfgExterno) {
+      return e.json(200, {
+        interceptado: true,
+        detalhe:
+          '[AMBIENTE DE TESTE] Envio ao funil bloqueado (SPEC-1-001/1-007): nenhuma chamada HTTP entre apps é executada nesta fase. Use as fixtures do contrato v1 (/backend/v1/sync/aplicar-fixture).',
+      })
+    }
+
     const body = e.requestInfo().body || {}
     const listaId = body.listaId || ''
     if (!listaId) return e.badRequestError('listaId é obrigatório')
